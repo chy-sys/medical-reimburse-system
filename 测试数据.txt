@@ -1,0 +1,364 @@
+-- =============================================
+-- 苍梧县慢病报销系统 测试数据脚本
+-- 执行前提：已运行你提供的原始建表+初始化脚本
+-- =============================================
+USE medical_db;
+
+-- =============================================
+-- 一、基础数据重置（替换原博白测试数据，适配苍梧县）
+-- =============================================
+SET FOREIGN_KEY_CHECKS = 0; -- 临时关闭外键检查，方便重置测试数据
+TRUNCATE TABLE sys_department;
+TRUNCATE TABLE sys_medical_org;
+TRUNCATE TABLE sys_agency;
+TRUNCATE TABLE sys_area;
+TRUNCATE TABLE sys_chronic_disease;
+-- 清空历史业务数据
+TRUNCATE TABLE chronic_audit;
+TRUNCATE TABLE chronic_apply;
+TRUNCATE TABLE chronic_certificate;
+TRUNCATE TABLE participation_payment;
+TRUNCATE TABLE person_archive;
+TRUNCATE TABLE family_archive;
+SET FOREIGN_KEY_CHECKS = 1;
+
+-- 1. 行政区域（县-镇-村三级）
+INSERT INTO sys_area (area_code, area_name, level, parent_code) VALUES
+('450421', '苍梧县', '县', NULL),
+('450421101', '石桥镇', '镇', '450421'),
+('450421102', '岭脚镇', '镇', '450421'),
+('450421103', '京南镇', '镇', '450421'),
+('450421104', '狮寨镇', '镇', '450421'),
+('450421101001', '石桥社区', '村', '450421101'),
+('450421101002', '奇冲村', '村', '450421101'),
+('450421102001', '岭脚社区', '村', '450421102'),
+('450421102002', '廊村村', '村', '450421102'),
+('450421103001', '京南社区', '村', '450421103'),
+('450421103002', '古榄村', '村', '450421103');
+
+-- 2. 农合经办点
+INSERT INTO sys_agency (agency_code, agency_name, area_code) VALUES
+('AG001', '苍梧县农合经办中心', '450421'),
+('AG002', '石桥镇农合经办点', '450421101'),
+('AG003', '岭脚镇农合经办点', '450421102'),
+('AG004', '京南镇农合经办点', '450421103'),
+('AG005', '狮寨镇农合经办点', '450421104');
+
+-- 3. 定点医疗机构
+INSERT INTO sys_medical_org (org_code, org_name, area_code) VALUES
+('HOS001', '苍梧县人民医院', '450421'),
+('HOS002', '苍梧县中医医院', '450421'),
+('HOS003', '石桥镇中心卫生院', '450421101'),
+('HOS004', '岭脚镇卫生院', '450421102'),
+('HOS005', '京南镇卫生院', '450421103');
+
+-- 4. 医疗机构科室
+INSERT INTO sys_department (dept_code, dept_name, org_id, sort, status) VALUES
+-- 县人民医院
+('DEP001', '心血管内科', 1, 1, 1),
+('DEP002', '内分泌科', 1, 2, 1),
+('DEP003', '呼吸内科', 1, 3, 1),
+('DEP004', '全科医学科', 1, 4, 1),
+-- 县中医医院
+('DEP005', '中医内科', 2, 1, 1),
+('DEP006', '针灸康复科', 2, 2, 1),
+('DEP007', '治未病科', 2, 3, 1),
+-- 乡镇卫生院
+('DEP008', '全科门诊', 3, 1, 1),
+('DEP009', '公共卫生科', 3, 2, 1),
+('DEP010', '全科门诊', 4, 1, 1),
+('DEP011', '公共卫生科', 4, 2, 1),
+('DEP012', '全科门诊', 5, 1, 1),
+('DEP013', '公共卫生科', 5, 2, 1);
+
+-- 5. 慢性病病种（广西新农合常见慢病）
+INSERT INTO sys_chronic_disease (disease_code, disease_name) VALUES
+('CD001', '原发性高血压'),
+('CD002', '2型糖尿病'),
+('CD003', '冠心病'),
+('CD004', '慢性阻塞性肺疾病'),
+('CD005', '类风湿性关节炎'),
+('CD006', '脑血管病后遗症'),
+('CD007', '慢性肾小球肾炎'),
+('CD008', '甲状腺功能亢进症');
+
+-- =============================================
+-- 二、系统用户补充（多角色测试账号）
+-- 角色ID：1=系统管理员 2=经办点操作员 3=医疗机构医生 4=普通农户
+-- =============================================
+INSERT INTO sys_user (username, password, real_name, role_id, agency_id, status) VALUES
+-- 乡镇经办员
+('op_shiqiao', '123456', '李丽', 2, 2, 1),
+('op_lingjiao', '123456', '张军', 2, 3, 1),
+('op_jingnan', '123456', '王敏', 2, 4, 1),
+-- 医院医生
+('doc_cwxrmyy', '123456', '刘主任', 3, NULL, 1),
+('doc_shiqiao', '123456', '陈医生', 3, NULL, 1),
+-- 农户端账号
+('farmer01', '123456', '赵大伟', 4, NULL, 1),
+('farmer02', '123456', '孙桂芳', 4, NULL, 1);
+
+-- =============================================
+-- 三、核心业务测试数据
+-- =============================================
+
+-- 1. 家庭档案（5户农户，覆盖3个乡镇）
+INSERT INTO family_archive (family_code, householder_name, family_num, family_address, area_code, operator_id) VALUES
+('F20250001', '赵大伟', 4, '石桥镇奇冲村12组', '450421101002', 2),
+('F20250002', '孙桂芳', 3, '岭脚镇廊村村5组', '450421102002', 3),
+('F20250003', '李建国', 5, '京南镇古榄村8组', '450421103002', 4),
+('F20250004', '周德明', 2, '石桥镇石桥社区3组', '450421101001', 2),
+('F20250005', '吴秀兰', 3, '岭脚镇岭脚社区7组', '450421102001', 3);
+
+-- 2. 参合人员档案（身份证号符合梧州450421前缀规范）
+INSERT INTO person_archive (family_id, medical_card_no, name, id_card, gender, age, phone) VALUES
+-- 赵大伟家（4人）
+(1, 'NH4504210001', '赵大伟', '450421197503120517', 1, 50, '13877451234'),
+(1, 'NH4504210002', '陈秀莲', '450421197708230526', 2, 48, '13877455678'),
+(1, 'NH4504210003', '赵小明', '450421200510090531', 1, 20, '13737861111'),
+(1, 'NH4504210004', '赵小美', '450421200806150542', 2, 17, NULL),
+-- 孙桂芳家（3人）
+(2, 'NH4504210005', '孙桂芳', '450421196811050624', 2, 57, '13977443333'),
+(2, 'NH4504210006', '周国强', '450421196504180613', 1, 60, '13977444444'),
+(2, 'NH4504210007', '周婷婷', '450421199912200628', 2, 26, '13977445555'),
+-- 李建国家（5人）
+(3, 'NH4504210008', '李建国', '450421196209100715', 1, 63, '13517846666'),
+(3, 'NH4504210009', '黄玉英', '450421196402280724', 2, 61, '13517847777'),
+(3, 'NH4504210010', '李伟', '450421198807150732', 1, 37, '13517848888'),
+(3, 'NH4504210011', '林小燕', '450421199003080746', 2, 35, '13517849999'),
+(3, 'NH4504210012', '李浩然', '450421201501200753', 1, 10, NULL),
+-- 周德明家（2人，低保户）
+(4, 'NH4504210013', '周德明', '450421195512030519', 1, 70, '13607740001'),
+(4, 'NH4504210014', '胡月英', '450421195706110527', 2, 68, '13607740002'),
+-- 吴秀兰家（3人）
+(5, 'NH4504210015', '吴秀兰', '450421197005200621', 2, 55, '13707740003'),
+(5, 'NH4504210016', '张明', '450421199210100618', 1, 33, '13707740004'),
+(5, 'NH4504210017', '张萌', '450421201804150625', 2, 7, NULL);
+
+-- 3. 参合缴费记录（2024/2025两个年度，含低保免缴场景）
+INSERT IGNORE INTO participation_payment (medical_card_no, pay_amount, pay_year, operator_id) VALUES
+-- 2024年度 个人缴费380元
+('NH4504210001', 380.00, '2024', 2),
+('NH4504210002', 380.00, '2024', 2),
+('NH4504210003', 380.00, '2024', 2),
+('NH4504210004', 380.00, '2024', 2),
+('NH4504210005', 380.00, '2024', 3),
+('NH4504210006', 380.00, '2024', 3),
+('NH4504210007', 380.00, '2024', 3),
+('NH4504210008', 380.00, '2024', 4),
+('NH4504210009', 380.00, '2024', 4),
+('NH4504210010', 380.00, '2024', 4),
+('NH4504210011', 380.00, '2024', 4),
+('NH4504210012', 380.00, '2024', 4),
+('NH4504210013', 0.00, '2024', 2),
+('NH4504210014', 0.00, '2024', 2),
+('NH4504210015', 380.00, '2024', 3),
+('NH4504210016', 380.00, '2024', 3),
+('NH4504210017', 380.00, '2024', 3),
+-- 2025年度 个人缴费400元
+('NH4504210001', 400.00, '2025', 2),
+('NH4504210002', 400.00, '2025', 2),
+('NH4504210003', 400.00, '2025', 2),
+('NH4504210004', 400.00, '2025', 2),
+('NH4504210005', 400.00, '2025', 3),
+('NH4504210006', 400.00, '2025', 3),
+('NH4504210007', 400.00, '2025', 3),
+('NH4504210008', 400.00, '2025', 4),
+('NH4504210009', 400.00, '2025', 4),
+('NH4504210010', 400.00, '2025', 4),
+('NH4504210011', 400.00, '2025', 4),
+('NH4504210012', 400.00, '2025', 4),
+('NH4504210013', 0.00, '2025', 2),
+('NH4504210014', 0.00, '2025', 2),
+('NH4504210015', 400.00, '2025', 3),
+('NH4504210016', 400.00, '2025', 3),
+('NH4504210017', 400.00, '2025', 3);
+
+-- 4. 慢病证办理记录（9位慢病患者，覆盖8个病种）
+INSERT IGNORE INTO chronic_certificate (certificate_no, medical_card_no, disease_id, start_time, end_time, status, operator_id) VALUES
+('MZ20240001', 'NH4504210001', 1, '2024-01-01', '2025-12-31', 1, 2),
+('MZ20240002', 'NH4504210002', 2, '2024-03-15', '2025-12-31', 1, 2),
+('MZ20240003', 'NH4504210006', 3, '2024-02-20', '2025-12-31', 1, 3),
+('MZ20240004', 'NH4504210005', 1, '2024-05-10', '2025-12-31', 1, 3),
+('MZ20240005', 'NH4504210008', 1, '2023-11-01', '2025-12-31', 1, 4),
+('MZ20240006', 'NH4504210009', 5, '2024-06-01', '2025-12-31', 1, 4),
+('MZ20240007', 'NH4504210013', 4, '2023-08-15', '2025-12-31', 1, 2),
+('MZ20240008', 'NH4504210014', 6, '2024-01-20', '2025-12-31', 1, 2),
+('MZ20240009', 'NH4504210015', 2, '2024-04-10', '2025-12-31', 1, 3);
+
+-- 5. 慢病报销申请（覆盖待审核/已通过/已驳回3种状态，按2025年60%比例计算）
+INSERT INTO chronic_apply (apply_no, medical_card_no, certificate_id, policy_id, total_cost, reimburse_amount, audit_status) VALUES
+-- 已通过
+('SQ20250001', 'NH4504210001', 1, 1, 800.00, 480.00, 1),
+('SQ20250002', 'NH4504210002', 2, 1, 1200.00, 720.00, 1),
+('SQ20250003', 'NH4504210006', 3, 1, 2500.00, 1500.00, 1),
+('SQ20250004', 'NH4504210008', 5, 1, 600.00, 360.00, 1),
+('SQ20250005', 'NH4504210013', 7, 1, 3000.00, 1800.00, 1),
+-- 待审核
+('SQ20250006', 'NH4504210005', 4, 1, 950.00, 570.00, 0),
+('SQ20250007', 'NH4504210009', 6, 1, 1100.00, 660.00, 0),
+('SQ20250008', 'NH4504210015', 9, 1, 1500.00, 900.00, 0),
+-- 已驳回
+('SQ20250009', 'NH4504210014', 8, 1, 2000.00, 1200.00, 2),
+('SQ20250010', 'NH4504210003', 1, 1, 500.00, 300.00, 2);
+
+-- 6. 报销审核记录
+INSERT INTO chronic_audit (apply_id, audit_result, audit_opinion, auditor_id) VALUES
+(1, 1, '门诊票据齐全，符合高血压慢病报销范围，予以通过', 1),
+(2, 1, '糖尿病降糖药费用合规，按60%比例报销', 1),
+(3, 1, '冠心病复诊费用，材料完整，审核通过', 1),
+(4, 1, '高血压购药费用，在年度封顶线内，同意报销', 1),
+(5, 1, '慢阻肺住院门诊统筹费用，审核通过', 1),
+(9, 2, '缺少门诊病历佐证，票据不完整，驳回补充材料', 1),
+(10, 2, '该人员未办理对应慢病证，不符合慢病报销条件', 1);
+
+
+
+
+
+
+
+
+
+
+
+USE medical_db;
+
+-- 删除非管理员用户（保留 admin）
+DELETE FROM sys_user WHERE user_id != 1;
+-- 重置自增主键，让新用户从 2 开始
+ALTER TABLE sys_user AUTO_INCREMENT = 2;
+
+-- 重新插入测试用户
+INSERT INTO sys_user (username, password, real_name, role_id, agency_id, status) VALUES
+('op_shiqiao', '123456', '李丽', 2, 2, 1),
+('op_lingjiao', '123456', '张军', 2, 3, 1),
+('op_jingnan', '123456', '王敏', 2, 4, 1),
+('doc_cwxrmyy', '123456', '刘主任', 3, NULL, 1),
+('doc_shiqiao', '123456', '陈医生', 3, NULL, 1),
+('farmer01', '123456', '赵大伟', 4, NULL, 1),
+('farmer02', '123456', '孙桂芳', 4, NULL, 1);
+
+
+
+
+
+INSERT INTO family_archive (family_code, householder_name, family_num, family_address, area_code, operator_id) VALUES
+('F20250001', '赵大伟', 4, '石桥镇奇冲村12组', '450421101002', 2),
+('F20250002', '孙桂芳', 3, '岭脚镇廊村村5组', '450421102002', 3),
+('F20250003', '李建国', 5, '京南镇古榄村8组', '450421103002', 4),
+('F20250004', '周德明', 2, '石桥镇石桥社区3组', '450421101001', 2),
+('F20250005', '吴秀兰', 3, '岭脚镇岭脚社区7组', '450421102001', 3);
+
+
+
+
+
+
+
+
+
+-- =============================================
+-- 补参合人员数据（基于已有家庭档案）
+-- 根据 family_code 匹配 family_id，不受自增ID影响
+-- =============================================
+USE medical_db;
+
+-- 确保家庭档案存在（若已存在则忽略）
+INSERT IGNORE INTO family_archive (family_code, householder_name, family_num, family_address, area_code, operator_id) VALUES
+('F20250001', '赵大伟', 4, '石桥镇奇冲村12组', '450421101002', 2),
+('F20250002', '孙桂芳', 3, '岭脚镇廊村村5组', '450421102002', 3),
+('F20250003', '李建国', 5, '京南镇古榄村8组', '450421103002', 4),
+('F20250004', '周德明', 2, '石桥镇石桥社区3组', '450421101001', 2),
+('F20250005', '吴秀兰', 3, '岭脚镇岭脚社区7组', '450421102001', 3);
+
+-- 先清理这些家庭的旧人员数据（如果之前错位插入了）
+DELETE pa FROM person_archive pa 
+JOIN family_archive fa ON pa.family_id = fa.family_id 
+WHERE fa.family_code IN ('F20250001','F20250002','F20250003','F20250004','F20250005');
+
+-- 重新插入参合人员档案（通过 family_code 查询 family_id）
+-- 赵大伟家（4人）
+INSERT INTO person_archive (family_id, medical_card_no, name, id_card, gender, age, phone)
+SELECT fa.family_id, 'NH4504210001', '赵大伟', '450421197503120517', 1, 50, '13877451234'
+FROM family_archive fa WHERE fa.family_code = 'F20250001';
+
+INSERT INTO person_archive (family_id, medical_card_no, name, id_card, gender, age, phone)
+SELECT fa.family_id, 'NH4504210002', '陈秀莲', '450421197708230526', 2, 48, '13877455678'
+FROM family_archive fa WHERE fa.family_code = 'F20250001';
+
+INSERT INTO person_archive (family_id, medical_card_no, name, id_card, gender, age, phone)
+SELECT fa.family_id, 'NH4504210003', '赵小明', '450421200510090531', 1, 20, '13737861111'
+FROM family_archive fa WHERE fa.family_code = 'F20250001';
+
+INSERT INTO person_archive (family_id, medical_card_no, name, id_card, gender, age, phone)
+SELECT fa.family_id, 'NH4504210004', '赵小美', '450421200806150542', 2, 17, NULL
+FROM family_archive fa WHERE fa.family_code = 'F20250001';
+
+-- 孙桂芳家（3人）
+INSERT INTO person_archive (family_id, medical_card_no, name, id_card, gender, age, phone)
+SELECT fa.family_id, 'NH4504210005', '孙桂芳', '450421196811050624', 2, 57, '13977443333'
+FROM family_archive fa WHERE fa.family_code = 'F20250002';
+
+INSERT INTO person_archive (family_id, medical_card_no, name, id_card, gender, age, phone)
+SELECT fa.family_id, 'NH4504210006', '周国强', '450421196504180613', 1, 60, '13977444444'
+FROM family_archive fa WHERE fa.family_code = 'F20250002';
+
+INSERT INTO person_archive (family_id, medical_card_no, name, id_card, gender, age, phone)
+SELECT fa.family_id, 'NH4504210007', '周婷婷', '450421199912200628', 2, 26, '13977445555'
+FROM family_archive fa WHERE fa.family_code = 'F20250002';
+
+-- 李建国家（5人）
+INSERT INTO person_archive (family_id, medical_card_no, name, id_card, gender, age, phone)
+SELECT fa.family_id, 'NH4504210008', '李建国', '450421196209100715', 1, 63, '13517846666'
+FROM family_archive fa WHERE fa.family_code = 'F20250003';
+
+INSERT INTO person_archive (family_id, medical_card_no, name, id_card, gender, age, phone)
+SELECT fa.family_id, 'NH4504210009', '黄玉英', '450421196402280724', 2, 61, '13517847777'
+FROM family_archive fa WHERE fa.family_code = 'F20250003';
+
+INSERT INTO person_archive (family_id, medical_card_no, name, id_card, gender, age, phone)
+SELECT fa.family_id, 'NH4504210010', '李伟', '450421198807150732', 1, 37, '13517848888'
+FROM family_archive fa WHERE fa.family_code = 'F20250003';
+
+INSERT INTO person_archive (family_id, medical_card_no, name, id_card, gender, age, phone)
+SELECT fa.family_id, 'NH4504210011', '林小燕', '450421199003080746', 2, 35, '13517849999'
+FROM family_archive fa WHERE fa.family_code = 'F20250003';
+
+INSERT INTO person_archive (family_id, medical_card_no, name, id_card, gender, age, phone)
+SELECT fa.family_id, 'NH4504210012', '李浩然', '450421201501200753', 1, 10, NULL
+FROM family_archive fa WHERE fa.family_code = 'F20250003';
+
+-- 周德明家（2人，低保户）
+INSERT INTO person_archive (family_id, medical_card_no, name, id_card, gender, age, phone)
+SELECT fa.family_id, 'NH4504210013', '周德明', '450421195512030519', 1, 70, '13607740001'
+FROM family_archive fa WHERE fa.family_code = 'F20250004';
+
+INSERT INTO person_archive (family_id, medical_card_no, name, id_card, gender, age, phone)
+SELECT fa.family_id, 'NH4504210014', '胡月英', '450421195706110527', 2, 68, '13607740002'
+FROM family_archive fa WHERE fa.family_code = 'F20250004';
+
+-- 吴秀兰家（3人）
+INSERT INTO person_archive (family_id, medical_card_no, name, id_card, gender, age, phone)
+SELECT fa.family_id, 'NH4504210015', '吴秀兰', '450421197005200621', 2, 55, '13707740003'
+FROM family_archive fa WHERE fa.family_code = 'F20250005';
+
+INSERT INTO person_archive (family_id, medical_card_no, name, id_card, gender, age, phone)
+SELECT fa.family_id, 'NH4504210016', '张明', '450421199210100618', 1, 33, '13707740004'
+FROM family_archive fa WHERE fa.family_code = 'F20250005';
+
+INSERT INTO person_archive (family_id, medical_card_no, name, id_card, gender, age, phone)
+SELECT fa.family_id, 'NH4504210017', '张萌', '450421201804150625', 2, 7, NULL
+FROM family_archive fa WHERE fa.family_code = 'F20250005';
+
+-- =============================================
+-- 验证
+-- =============================================
+SELECT '=== 家庭档案 ===' AS '';
+SELECT family_id, family_code, householder_name, family_num FROM family_archive;
+
+SELECT '=== 参合人员（按家庭分组） ===' AS '';
+SELECT fa.family_code, fa.householder_name, pa.name, pa.medical_card_no, pa.id_card, pa.gender, pa.age
+FROM family_archive fa
+LEFT JOIN person_archive pa ON fa.family_id = pa.family_id
+ORDER BY fa.family_code, pa.person_id;

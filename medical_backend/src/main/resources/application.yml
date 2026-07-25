@@ -1,0 +1,49 @@
+# 1. 服务器配置
+server:
+  port: 8080
+
+# 2. MyBatis-Plus 配置（持久层框架，操作数据库）
+mybatis-plus:
+  # 实体类别名包：扫描这个包下的实体类，简化代码书写
+  type-aliases-package: com.wzxy.medical_backend.entity
+  # 全局配置
+  global-config:
+    # 数据库相关配置
+    db-config:
+      # 主键策略：数据库主键自增
+      id-type: auto
+      # 逻辑删除字段：配置了逻辑删除功能
+      # logic-delete-field: NOT_EMPTY
+      # 数据库类型：MySQL
+      db-type: MYSQL
+  # MyBatis-Plus 核心配置
+  configuration:
+    # 开启下划线转驼峰：数据库 user_name → 实体类 userName
+    map-underscore-to-camel-case: true
+    # 空值也调用set方法，避免对象属性为null的问题
+    call-setters-on-nulls: true
+    # 控制台打印执行的SQL语句（方便调试，看代码执行了什么SQL）
+    log-impl: org.apache.ibatis.logging.stdout.StdOutImpl
+
+# 3. Spring 核心配置（数据库连接）
+spring:
+  datasource:
+    # ✅ 修复后的MySQL连接地址（添加了allowPublicKeyRetrieval=true）
+    url: jdbc:mysql://127.0.0.1:3306/medical_db?serverTimezone=GMT%2B8&useSSL=false&allowPublicKeyRetrieval=true&characterEncoding=utf8
+    # 数据库账号
+    username: root
+    # 数据库密码（确认你的密码是1234，如果不是请修改）
+    password: 1234
+    driver-class-name: com.mysql.cj.jdbc.Driver
+    # 👇 新增Hikari连接池优化配置（解决连接超时问题）
+    hikari:
+      # 最小空闲连接数
+      minimum-idle: 5
+      # 最大连接数
+      maximum-pool-size: 20
+      # 连接超时时间（毫秒）
+      connection-timeout: 30000
+      # 空闲连接超时时间（毫秒）
+      idle-timeout: 600000
+      # 连接最大生命周期（毫秒）
+      max-lifetime: 1800000
